@@ -10,7 +10,8 @@ forecasts and dashboards. Developed locally first.
 | CSV extraction, transformation and validation | Working, tested with synthetic data |
 | Data quality report | Working, tested with synthetic data |
 | DuckDB warehouse and star schema | Working, tested with synthetic data |
-| BigQuery SQL | Written, not run; no cloud connection exists |
+| BigQuery SQL | Logic tested locally, not run in BigQuery; no cloud connection exists |
+| GitHub Codespaces configuration | Prepared, not yet tested in Codespaces |
 | Analytics, forecasting, API, dashboards, scheduling | Not started |
 
 No real sales data has been processed yet.
@@ -24,6 +25,8 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
+
+To work in the browser instead, see [cloud development](docs/cloud_development.md).
 
 ## Run the pipeline
 
@@ -67,8 +70,12 @@ $env:RETAILPULSE_LOG_LEVEL = "DEBUG"
 - `src/retailpulse/`: shared settings and logging
 - `tests/`: automated tests
 - `data/`: local data and its [documentation](data/README.md)
-- `docs/`: [architecture](docs/architecture.md) and
-  [data dictionary](docs/data_dictionary.md)
+- `.devcontainer/`: GitHub Codespaces configuration
+- `docs/`: [architecture](docs/architecture.md),
+  [data dictionary](docs/data_dictionary.md),
+  [cloud development](docs/cloud_development.md),
+  [BigQuery Sandbox](docs/bigquery_sandbox.md) and
+  [deployment options](docs/deployment_options.md)
 
 ## Data and secrets
 

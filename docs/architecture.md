@@ -46,11 +46,22 @@ country, not a store location.
 
 ## BigQuery (planned, not connected)
 
-`warehouse/*/bigquery*.sql` holds equivalent SQL that has not been run. Moving to
-BigQuery needs a loader with the same `load` method, the `google-cloud-bigquery` package
-and credentials configured by the project owner.
+`warehouse/*/bigquery*.sql` holds a version for BigQuery Sandbox that has not been run
+there. It checks staging, builds temporary tables, checks them and only then replaces the
+warehouse. Local tests cover its logic, not its BigQuery syntax. See
+[BigQuery Sandbox](bigquery_sandbox.md) for the limits and open questions.
+
+Connecting needs a loader with the same `load` method that replaces staging, the
+`google-cloud-bigquery` package, and credentials supplied outside the repository.
 
 ## Later phases
 
 `analytics/`, `ml/`, `api/`, `dashboards/` and `orchestration/` will be created with
 their first working code.
+
+- **API:** FastAPI routes call query functions in `analytics/`, so business logic is not
+  repeated in the API. Swagger documentation comes with FastAPI.
+- **Dashboard:** reads small aggregated exports without customer IDs.
+
+See [cloud development](cloud_development.md) and
+[deployment options](deployment_options.md).

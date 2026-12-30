@@ -16,6 +16,8 @@
 !/data/README.md
 *.duckdb
 *.duckdb.wal
+*.parquet
+*.xlsx
 
 # Python
 .venv/
@@ -28,6 +30,10 @@ dist/
 .ruff_cache/
 .coverage
 htmlcov/
+
+# Temporary work and notebooks
+/tmp/
+.ipynb_checkpoints/
 
 # Logs, editor and OS files
 *.log

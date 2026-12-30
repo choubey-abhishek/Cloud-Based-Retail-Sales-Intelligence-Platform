@@ -29,6 +29,18 @@ are no longer needed.
    Windows regional format, which may put the day first. In that case, use
    `--date-format`, as shown in the main README.
 
+### In a codespace
+
+This avoids storing the dataset on a small laptop. Do it only after approval to place the
+data there, and do it by hand; nothing in this project downloads or uploads data.
+
+1. Upload the CSV by dragging it into `data/raw/` in the file explorer.
+2. Run `git status` and confirm that the file is not listed.
+3. Delete the codespace to remove the data when it is no longer needed.
+
+The pipeline reads CSV only. An `.xlsx` file must be converted first, because Excel
+support would need the `openpyxl` package.
+
 ## Expected columns
 
 Order, letter case, spaces and underscores in headers do not matter. Extra columns are
