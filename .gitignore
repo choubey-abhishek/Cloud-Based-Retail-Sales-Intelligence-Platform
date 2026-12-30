@@ -1,0 +1,38 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*credentials*.json
+*service-account*.json
+*service_account*.json
+/secrets/
+
+# Data: only data/sample/ (small, synthetic) may be committed
+/data/*
+!/data/sample/
+!/data/README.md
+*.duckdb
+*.duckdb.wal
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs, editor and OS files
+*.log
+.vscode/
+.idea/
+.claude/settings.local.json
+Thumbs.db
+.DS_Store

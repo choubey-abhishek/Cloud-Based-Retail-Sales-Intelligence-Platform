@@ -1,0 +1,20 @@
+# Local development environment (Python 3.13).
+#   python -m pip install -r requirements.txt
+# Exact versions are the ones the test suite has passed with.
+
+# Core
+numpy==2.6.0
+pandas==3.1.2
+duckdb==2.0.1
+
+# Development
+pytest==9.2.0
+ruff==0.17.8
+
+# Not needed yet; add each one with the phase that uses it:
+#   scikit-learn                      forecasting baselines (ml/)
+#   fastapi, uvicorn, pydantic, httpx REST API and its tests (api/)
+#   python-dotenv                     only if .env files should load automatically
+
+# This project (makes src/retailpulse importable)
+-e .
