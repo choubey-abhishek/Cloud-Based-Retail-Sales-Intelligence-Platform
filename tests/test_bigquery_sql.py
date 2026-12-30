@@ -18,10 +18,12 @@ STAR_SCHEMA = WAREHOUSE_DIR / "transformations" / "bigquery_star_schema.sql"
 WAREHOUSE_TABLES = ("dim_date", "dim_product", "dim_customer", "fact_sales")
 
 FIRST = (
-    "(1, '1', 'A', 'x', 2, TIMESTAMP '2011-01-31 09:30:00', 1.5, '7', 'T', 'sale', 3)"
+    "('k1', '1', 'A', 'x', 2, TIMESTAMP '2011-01-31 09:30:00', 1.5, '7', 'T', "
+    "'sale', 3)"
 )
 SECOND = (
-    "(2, '2', 'B', NULL, 1, TIMESTAMP '2011-02-02 10:00:00', 4, NULL, 'T', 'sale', 4)"
+    "('k2', '2', 'B', NULL, 1, TIMESTAMP '2011-02-02 10:00:00', 4, NULL, 'T', "
+    "'sale', 4)"
 )
 
 
@@ -111,8 +113,8 @@ def test_builds_expected_warehouse(connection: duckdb.DuckDBPyConnection) -> Non
     assert products == [("A", "x"), ("B", None)]
     assert [row[0] for row in customers] == ["7", "UNKNOWN"]
     assert [(row[0], row[2], row[4]) for row in sales] == [
-        (1, 20110131, "7"),
-        (2, 20110202, "UNKNOWN"),
+        ("k1", 20110131, "7"),
+        ("k2", 20110202, "UNKNOWN"),
     ]
 
 
@@ -131,8 +133,8 @@ def test_rerun_gives_the_same_result(connection: duckdb.DuckDBPyConnection) -> N
     ("rows", "message"),
     [
         ([], "is empty"),
-        ([FIRST, FIRST], "source record more than once"),
-        ([FIRST, FIRST.replace("(1,", "(9,", 1)], "identical transactions"),
+        ([FIRST, FIRST], "transaction key more than once"),
+        ([FIRST, FIRST.replace("k1", "k9")], "identical transactions"),
         (
             [FIRST, SECOND.replace("NULL, 'T'", "'UNKNOWN', 'T'"), SECOND],
             "more than once",

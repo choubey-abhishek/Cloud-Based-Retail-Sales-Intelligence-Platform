@@ -13,21 +13,21 @@ erDiagram
 
 ### `fact_sales`
 
-**Grain:** one accepted invoice line from the source file, either a sale or a cancellation.
+**Grain:** one accepted invoice line: a sale, return or cancellation.
 
 | Column | Key | Definition |
 |---|---|---|
-| `sales_line_id` | PK | Record number in the source file; only unique within one load |
+| `transaction_key` | PK | Hash of all business columns; the same in every load |
 | `invoice_no` | | Invoice number, upper case |
 | `date_key` | FK `dim_date` | Invoice date as `yyyymmdd` |
 | `stock_code` | FK `dim_product` | Product code, upper case |
 | `customer_id` | FK `dim_customer` | Customer number, or `UNKNOWN` if missing |
 | `invoice_datetime` | | Invoice date and time; the source gives no time zone |
 | `country` | | Customer's country on this transaction |
-| `transaction_type` | | `cancellation` if the invoice number starts with `C`, else `sale` |
-| `quantity` | | Units; negative for cancellations |
+| `transaction_type` | | `sale`, `return` or `cancellation`; see below |
+| `quantity` | | Units; negative for returns and cancellations |
 | `unit_price` | | Pounds sterling, 4 decimals |
-| `line_revenue` | | `quantity * unit_price`; negative for cancellations |
+| `line_revenue` | | `quantity * unit_price`; negative for returns and cancellations |
 
 Country is stored here because one customer can have transactions in several countries.
 
@@ -59,41 +59,86 @@ Country is stored here because one customer can have transactions in several cou
 |---|---|---|
 | `customer_id` | PK | Customer number |
 | `is_identified` | | False only for `UNKNOWN` |
-| `first_transaction_date`, `last_transaction_date` | | Within the loaded file, including cancellations |
+| `first_transaction_date`, `last_transaction_date` | | Within the stored data, including returns and cancellations |
 
-## Supporting tables
+## Pipeline tables
 
 | Table | Grain |
 |---|---|
-| `stg_sales` | One accepted record; the input for the star schema |
-| `rejected_records` | One rejected record, with its source text and reasons |
-| `ingestion_runs` | One successful warehouse load; kept across loads |
+| `raw_transactions` | One source record, exactly as received |
+| `clean_transactions` | One completed sale |
+| `returns_transactions` | One return |
+| `cancellation_transactions` | One cancelled invoice line |
+| `rejected_transactions` | One rejected record, with its source text and reasons |
+| `pipeline_runs` | One run: succeeded, skipped or failed; kept across loads |
+| `data_quality_results` | One rule in one run, with severity and affected records |
 
-## Business definitions
+`run_id` and `source_record_number` link every record to its file. The view
+`accepted_transactions` combines sales, returns and cancellations. There are no extra
+indexes: DuckDB stores data by column, and the queries scan whole tables.
 
-- **Net revenue:** sum of `line_revenue`.
-- **Gross revenue:** sum of `line_revenue` where `transaction_type = 'sale'`.
-- **Customer counts** must exclude `UNKNOWN`, which stands for many customers.
+## Transaction types
 
-## Rejection rules
-
-| Rule | A record is rejected when |
+| Type | Rule |
 |---|---|
-| `missing_<column>` | A required value is empty |
-| `invalid_quantity` | Quantity is not a whole number within the 32-bit integer range |
-| `zero_quantity` | Quantity is 0 |
-| `negative_quantity_on_sale` | Quantity is negative without a `C` invoice |
-| `positive_quantity_on_cancellation` | Quantity is positive on a `C` invoice |
-| `invalid_price` | Price is not a number, or is above 1 billion |
-| `non_positive_price` | Price is zero or negative after rounding to 4 decimals |
-| `invalid_date` | The date does not match the file's format |
-| `future_date` | The date is later than the time of the run |
-| `duplicate_record` | Every column equals an earlier valid record |
+| `cancellation` | Invoice number starts with `C`; quantity must be negative |
+| `return` | Any other record with a negative quantity |
+| `sale` | Everything else |
+
+The source does not say whether cancelled goods had already been delivered, so goods sent
+back may also appear as cancellations.
+
+## Metrics
+
+Defined once, in the view `sales_metrics`, for all stored data.
+
+| Metric | Definition |
+|---|---|
+| `gross_sales_value` | Revenue of sales, before returns and cancellations |
+| `return_value` | Value of returns, as a positive number |
+| `cancellation_value` | Value of cancellations, as a positive number |
+| `net_sales_value` | Gross sales minus returns minus cancellations |
+| `total_quantity` | Units in sales |
+| `invoice_count` | Different invoices with sales |
+| `product_count` | Different stock codes sold |
+| `customer_count` | Different identified customers with sales; `UNKNOWN` is not counted |
+| `cancellation_count` | Different cancelled invoices |
+
+A cancellation is not linked to its original sale, which may be outside the data. Net sales
+can therefore subtract a cancellation without containing the matching sale.
+
+## Data quality rules
+
+**CRITICAL** rejects the record. **WARNING** keeps it but lowers the score. **INFO** only
+counts. A file without the required columns is refused as a whole.
+
+| Rule | Severity | Applies when |
+|---|---|---|
+| `missing_invoice_no`, `missing_stock_code`, `missing_quantity`, `missing_invoice_date`, `missing_unit_price` | CRITICAL | The value is empty |
+| `invalid_quantity` | CRITICAL | Not a whole number within the 32-bit integer range |
+| `zero_quantity` | CRITICAL | Quantity is 0 |
+| `positive_quantity_on_cancellation` | CRITICAL | A `C` invoice has a positive quantity |
+| `invalid_price` | CRITICAL | Not a number, or above 1 billion |
+| `negative_price`, `zero_price` | CRITICAL | Below zero, or zero after rounding to 4 decimals |
+| `invalid_date` | CRITICAL | Does not match the file's date format |
+| `future_date` | CRITICAL | Later than the time of the run |
+| `duplicate_record` | CRITICAL | Every column equals an earlier valid record |
+| `missing_customer_id`, `missing_description`, `missing_country` | WARNING | The value is empty |
+| `unexpected_invoice_format` | WARNING | Not six digits, with or without `C` |
+| `unexpected_customer_format` | WARNING | Not five digits |
+| `non_product_stock_code` | INFO | Not five digits with optional letters, such as postage |
+| `return_record`, `cancellation_record` | INFO | The record has that type, valid or not |
+
+### Quality score
+
+The average over all source records, times 100: a valid record counts 1, a valid record
+with any warning 0.5, and a rejected record 0. The 0.5 is a chosen weight, not a standard,
+so use the score to compare files, not as an absolute grade.
 
 ## To review with real data
 
-- **Zero prices:** rejected for now. They may be free items or stock adjustments.
+- **Zero prices:** rejected for now. They may be free items or stock adjustments, also when
+  the quantity is negative.
 - **Exact duplicates:** the source has no line number, so a genuine repeated line cannot
   be told apart from an export error.
-- **Non-product codes:** postage, fees and manual adjustments may appear as stock codes.
-  They currently count as products and revenue.
+- **Non-product codes:** they currently count as products and revenue.

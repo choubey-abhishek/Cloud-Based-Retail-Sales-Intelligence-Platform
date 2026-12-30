@@ -13,7 +13,7 @@ Limits below were checked in official documentation on 2026-12-30 and can change
 |---|---|---|
 | Code, SQL, tests, documentation | GitHub | Yes |
 | Dataset | `data/raw/` in the codespace | No |
-| Reports and DuckDB file | `data/processed/` in the codespace | No |
+| Reports and DuckDB file | `data/` in the codespace | No |
 | Scratch files | `tmp/` | No |
 | Credentials | Never in the repository | No |
 
@@ -48,13 +48,19 @@ To stay at zero cost:
 
 Forwarded ports are private by default. Keep them private.
 
+## Automatic checks
+
+`.github/workflows/tests.yml` installs `requirements.txt` on a GitHub machine after each
+push to `main` and runs the linter and all tests. It has read-only access to the code, uses
+no secrets and handles only synthetic data. Nothing is stored on the laptop.
+
 ## Google Colab
 
 Use it for exploration and memory-heavy model experiments.
 
 - Free notebooks run for at most 12 hours. Resources are not guaranteed, and idle
   runtimes are deleted with their files ([FAQ](https://research.google.com/colaboratory/faq.html)).
-- Start from an exported `sales_clean.csv`. It contains customer IDs, so uploading it to
+- Start from `sales_accepted.csv`, written by `--export-csv`. It contains customer IDs, so uploading it to
   Colab needs approval. Remove the `customer_id` column if the experiment does not need it.
 - Colab's Python version may differ from 3.13. Do not install this project there; pandas,
   NumPy and scikit-learn are enough for experiments.

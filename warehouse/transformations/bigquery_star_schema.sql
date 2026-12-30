@@ -11,11 +11,11 @@ ASSERT (SELECT COUNT(*) FROM retailpulse.stg_sales) > 0
     AS 'stg_sales is empty';
 
 ASSERT NOT EXISTS (
-    SELECT source_record_number
+    SELECT transaction_key
     FROM retailpulse.stg_sales
-    GROUP BY source_record_number
+    GROUP BY transaction_key
     HAVING COUNT(*) > 1
-) AS 'stg_sales contains a source record more than once';
+) AS 'stg_sales contains a transaction key more than once';
 
 ASSERT NOT EXISTS (
     SELECT invoice_no
@@ -75,7 +75,7 @@ SELECT 'UNKNOWN', FALSE, CAST(NULL AS DATE), CAST(NULL AS DATE);
 
 CREATE TEMP TABLE new_fact_sales AS
 SELECT
-    source_record_number AS sales_line_id,
+    transaction_key,
     invoice_no,
     CAST(FORMAT_DATETIME('%Y%m%d', invoice_datetime) AS INT64) AS date_key,
     stock_code,

@@ -1,4 +1,4 @@
--- Fill the star schema from stg_sales (DuckDB). Expects empty target tables.
+-- Fill the star schema from accepted_transactions (DuckDB). Expects empty target tables.
 
 -- One row per calendar day, including days without sales, so that time series have
 -- no gaps.
@@ -7,7 +7,7 @@ WITH bounds AS (
     SELECT
         CAST(CAST(min(invoice_datetime) AS DATE) AS TIMESTAMP) AS first_day,
         CAST(CAST(max(invoice_datetime) AS DATE) AS TIMESTAMP) AS last_day
-    FROM stg_sales
+    FROM accepted_transactions
 ),
 days AS (
     SELECT CAST(unnest(generate_series(first_day, last_day, INTERVAL 1 DAY)) AS DATE) AS d
@@ -30,7 +30,7 @@ FROM days;
 INSERT INTO dim_product
 WITH description_counts AS (
     SELECT stock_code, description, count(*) AS uses
-    FROM stg_sales
+    FROM accepted_transactions
     GROUP BY stock_code, description
 )
 SELECT stock_code, description
@@ -46,7 +46,7 @@ SELECT
     TRUE,
     CAST(min(invoice_datetime) AS DATE),
     CAST(max(invoice_datetime) AS DATE)
-FROM stg_sales
+FROM accepted_transactions
 WHERE customer_id IS NOT NULL
 GROUP BY customer_id
 UNION ALL
@@ -54,7 +54,7 @@ SELECT 'UNKNOWN', FALSE, NULL, NULL;
 
 INSERT INTO fact_sales
 SELECT
-    source_record_number,
+    transaction_key,
     invoice_no,
     year(invoice_datetime) * 10000 + month(invoice_datetime) * 100 + day(invoice_datetime),
     stock_code,
@@ -65,4 +65,4 @@ SELECT
     quantity,
     unit_price,
     line_revenue
-FROM stg_sales;
+FROM accepted_transactions;

@@ -1,22 +1,21 @@
 # Architecture
 
-## Current flow (local only)
+## Current flow
 
 ```mermaid
 flowchart LR
-    raw[CSV in data/raw] --> extract --> transform --> report[Quality report]
-    transform --> csv[Clean and rejected CSV]
-    transform --> staging[DuckDB staging] --> star[Star schema]
+    file[CSV or Excel] --> extract --> validate[Validate and transform]
+    validate --> load[Load DuckDB] --> star[Star schema and metrics] --> report[Report]
 ```
 
 | Component | Responsibility |
 |---|---|
-| `ingestion/extract.py` | Read the CSV as text, check its structure, record lineage |
-| `ingestion/transform.py` | Standardise, convert types, split accepted from rejected |
-| `data_quality/validation.py` | Row-level rules |
-| `data_quality/quality_report.py` | Counts, reconciliation, Markdown and JSON output |
-| `ingestion/load.py` | CSV and DuckDB storage behind the `SalesLoader` interface |
-| `ingestion/pipeline.py` | Order of steps and the command line |
+| `ingestion/extract.py` | Read the file as text, check its structure, record lineage |
+| `ingestion/transform.py` | Standardise, convert types, classify, split accepted from rejected |
+| `data_quality/validation.py` | Validation rules with severities |
+| `data_quality/quality_report.py` | Counts, score, reconciliation, Markdown and JSON output |
+| `ingestion/load.py` | DuckDB storage behind the `SalesWarehouse` interface |
+| `ingestion/pipeline.py` | Order of stages, run history and the command line |
 | `warehouse/` | Table definitions and star schema SQL |
 | `src/retailpulse/` | Shared settings and logging |
 
@@ -26,16 +25,23 @@ flowchart LR
 blanks before they could be reported.
 
 **Rejected records are kept.** Each one keeps its source text and every rule it broke.
-Accepted plus rejected must equal the source count, or the run stops before the warehouse.
+Accepted plus rejected must equal the source count, or the load is rolled back.
 
 **Date formats are explicit.** `01/02/2011` is ambiguous, so day-first formats must be
 requested. If more than 20% of dates do not match, the run fails. A day-first file that
 only covers the first 12 days of months could still be misread, so check the period in
 the quality report.
 
-**Each load is a full refresh.** A source file is a complete snapshot. The rebuild runs in
-one transaction with integrity checks, so a failed load keeps the previous data. Loading
-several files incrementally would need a different fact key.
+**Loads are repeatable.** Each transaction gets a key: a hash of all its business columns.
+A full load replaces everything; an incremental load adds only unknown keys and lists the
+rest in `rejected_transactions` as `already_loaded`. Each load is one transaction with
+integrity checks, so a failed load keeps the previous data. A corrected record in a later
+file counts as a new transaction, so corrections need a full load.
+
+**The star schema is rebuilt after every load.** At this size it takes seconds and cannot
+drift from the transaction tables.
+
+**Failed and skipped runs are recorded** in `pipeline_runs`, with the error message.
 
 **Natural keys instead of surrogate keys.** Stock codes and customer IDs are stable, and
 no history is tracked in the dimensions. Surrogate keys become worthwhile with a second
@@ -51,7 +57,7 @@ there. It checks staging, builds temporary tables, checks them and only then rep
 warehouse. Local tests cover its logic, not its BigQuery syntax. See
 [BigQuery Sandbox](bigquery_sandbox.md) for the limits and open questions.
 
-Connecting needs a loader with the same `load` method that replaces staging, the
+Connecting needs a class with the `SalesWarehouse` methods that replaces staging, the
 `google-cloud-bigquery` package, and credentials supplied outside the repository.
 
 ## Later phases

@@ -1,34 +1,35 @@
--- Local warehouse tables (DuckDB). Every load is a full refresh, so all tables except
--- ingestion_runs are recreated. Foreign keys are logical: ingestion/load.py checks them
--- after each build, because enforced keys would block replacing the dimensions.
+-- Pipeline tables (DuckDB). transaction_key is a hash of all business columns, so the
+-- same transaction cannot be stored twice, even if it arrives in a different file.
 
-CREATE TABLE IF NOT EXISTS ingestion_runs (
-    run_id            VARCHAR PRIMARY KEY,
-    source_name       VARCHAR NOT NULL,
-    source_sha256     VARCHAR NOT NULL,
-    source_encoding   VARCHAR NOT NULL,
-    extracted_at_utc  TIMESTAMP NOT NULL,
-    source_rows       BIGINT NOT NULL,
-    accepted_rows     BIGINT NOT NULL,
-    rejected_rows     BIGINT NOT NULL
+CREATE TABLE IF NOT EXISTS pipeline_runs (
+    run_id               VARCHAR PRIMARY KEY,
+    status               VARCHAR NOT NULL CHECK (status IN ('succeeded', 'skipped', 'failed')),
+    load_mode            VARCHAR NOT NULL CHECK (load_mode IN ('full', 'incremental')),
+    source_name          VARCHAR NOT NULL,
+    source_sha256        VARCHAR,
+    started_at_utc       TIMESTAMP NOT NULL,
+    finished_at_utc      TIMESTAMP NOT NULL,
+    duration_seconds     DOUBLE NOT NULL,
+    source_rows          BIGINT,
+    accepted_rows        BIGINT,  -- valid, including already_loaded_rows
+    rejected_rows        BIGINT,
+    already_loaded_rows  BIGINT,
+    quality_score        DOUBLE,
+    error_message        VARCHAR
 );
 
-CREATE OR REPLACE TABLE stg_sales (
-    source_record_number  BIGINT NOT NULL,
-    invoice_no            VARCHAR NOT NULL,
-    stock_code            VARCHAR NOT NULL,
-    description           VARCHAR,
-    quantity              INTEGER NOT NULL,
-    invoice_datetime      TIMESTAMP NOT NULL,
-    unit_price            DECIMAL(38, 4) NOT NULL,
-    customer_id           VARCHAR,
-    country               VARCHAR,
-    transaction_type      VARCHAR NOT NULL,
-    line_revenue          DECIMAL(38, 4) NOT NULL
+CREATE TABLE IF NOT EXISTS data_quality_results (
+    run_id            VARCHAR NOT NULL,
+    rule              VARCHAR NOT NULL,
+    severity          VARCHAR NOT NULL,
+    affected_records  BIGINT NOT NULL,
+    affected_share    DOUBLE NOT NULL,
+    PRIMARY KEY (run_id, rule)
 );
 
--- Source text is kept as received, so every value is VARCHAR.
-CREATE OR REPLACE TABLE rejected_records (
+-- Source text exactly as received.
+CREATE TABLE IF NOT EXISTS raw_transactions (
+    run_id                VARCHAR NOT NULL,
     source_record_number  BIGINT NOT NULL,
     invoice_no            VARCHAR,
     stock_code            VARCHAR,
@@ -38,43 +39,81 @@ CREATE OR REPLACE TABLE rejected_records (
     unit_price            VARCHAR,
     customer_id           VARCHAR,
     country               VARCHAR,
-    rejection_reasons     VARCHAR NOT NULL
+    ingested_at_utc       TIMESTAMP NOT NULL,
+    PRIMARY KEY (run_id, source_record_number)
 );
 
-CREATE OR REPLACE TABLE dim_date (
-    date_key      INTEGER PRIMARY KEY,  -- yyyymmdd
-    full_date     DATE NOT NULL,
-    year          INTEGER NOT NULL,
-    quarter       INTEGER NOT NULL,
-    month         INTEGER NOT NULL,
-    month_name    VARCHAR NOT NULL,
-    day_of_month  INTEGER NOT NULL,
-    iso_weekday   INTEGER NOT NULL,     -- 1 = Monday, 7 = Sunday
-    is_weekend    BOOLEAN NOT NULL
+CREATE TABLE IF NOT EXISTS rejected_transactions (
+    run_id                VARCHAR NOT NULL,
+    source_record_number  BIGINT NOT NULL,
+    invoice_no            VARCHAR,
+    stock_code            VARCHAR,
+    description           VARCHAR,
+    quantity              VARCHAR,
+    invoice_date          VARCHAR,
+    unit_price            VARCHAR,
+    customer_id           VARCHAR,
+    country               VARCHAR,
+    rejection_reasons     VARCHAR NOT NULL,
+    ingested_at_utc       TIMESTAMP NOT NULL,
+    PRIMARY KEY (run_id, source_record_number)
 );
 
-CREATE OR REPLACE TABLE dim_product (
-    stock_code   VARCHAR PRIMARY KEY,
-    description  VARCHAR
+-- Completed sales only.
+CREATE TABLE IF NOT EXISTS clean_transactions (
+    transaction_key       VARCHAR PRIMARY KEY,
+    run_id                VARCHAR NOT NULL,
+    source_record_number  BIGINT NOT NULL,
+    invoice_no            VARCHAR NOT NULL,
+    stock_code            VARCHAR NOT NULL,
+    description           VARCHAR,
+    quantity              INTEGER NOT NULL CHECK (quantity > 0),
+    invoice_datetime      TIMESTAMP NOT NULL,
+    unit_price            DECIMAL(38, 4) NOT NULL CHECK (unit_price > 0),
+    customer_id           VARCHAR,
+    country               VARCHAR,
+    line_revenue          DECIMAL(38, 4) NOT NULL,
+    quality_warnings      VARCHAR,
+    ingested_at_utc       TIMESTAMP NOT NULL
 );
 
-CREATE OR REPLACE TABLE dim_customer (
-    customer_id             VARCHAR PRIMARY KEY,
-    is_identified           BOOLEAN NOT NULL,
-    first_transaction_date  DATE,
-    last_transaction_date   DATE
+CREATE TABLE IF NOT EXISTS returns_transactions (
+    transaction_key       VARCHAR PRIMARY KEY,
+    run_id                VARCHAR NOT NULL,
+    source_record_number  BIGINT NOT NULL,
+    invoice_no            VARCHAR NOT NULL,
+    stock_code            VARCHAR NOT NULL,
+    description           VARCHAR,
+    quantity              INTEGER NOT NULL CHECK (quantity < 0),
+    invoice_datetime      TIMESTAMP NOT NULL,
+    unit_price            DECIMAL(38, 4) NOT NULL CHECK (unit_price > 0),
+    customer_id           VARCHAR,
+    country               VARCHAR,
+    line_revenue          DECIMAL(38, 4) NOT NULL,
+    quality_warnings      VARCHAR,
+    ingested_at_utc       TIMESTAMP NOT NULL
 );
 
-CREATE OR REPLACE TABLE fact_sales (
-    sales_line_id     BIGINT PRIMARY KEY,
-    invoice_no        VARCHAR NOT NULL,
-    date_key          INTEGER NOT NULL,  -- dim_date
-    stock_code        VARCHAR NOT NULL,  -- dim_product
-    customer_id       VARCHAR NOT NULL,  -- dim_customer
-    invoice_datetime  TIMESTAMP NOT NULL,
-    country           VARCHAR,
-    transaction_type  VARCHAR NOT NULL,
-    quantity          INTEGER NOT NULL,
-    unit_price        DECIMAL(38, 4) NOT NULL,
-    line_revenue      DECIMAL(38, 4) NOT NULL
+CREATE TABLE IF NOT EXISTS cancellation_transactions (
+    transaction_key       VARCHAR PRIMARY KEY,
+    run_id                VARCHAR NOT NULL,
+    source_record_number  BIGINT NOT NULL,
+    invoice_no            VARCHAR NOT NULL,
+    stock_code            VARCHAR NOT NULL,
+    description           VARCHAR,
+    quantity              INTEGER NOT NULL CHECK (quantity < 0),
+    invoice_datetime      TIMESTAMP NOT NULL,
+    unit_price            DECIMAL(38, 4) NOT NULL CHECK (unit_price > 0),
+    customer_id           VARCHAR,
+    country               VARCHAR,
+    line_revenue          DECIMAL(38, 4) NOT NULL,
+    quality_warnings      VARCHAR,
+    ingested_at_utc       TIMESTAMP NOT NULL
 );
+
+CREATE OR REPLACE VIEW accepted_transactions AS
+SELECT *, 'sale' AS transaction_type FROM clean_transactions
+UNION ALL
+SELECT *, 'return' FROM returns_transactions
+UNION ALL
+SELECT *, 'cancellation' FROM cancellation_transactions;

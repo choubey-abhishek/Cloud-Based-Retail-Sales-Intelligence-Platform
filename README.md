@@ -7,9 +7,10 @@ forecasts and dashboards. Developed locally first.
 
 | Part | State |
 |---|---|
-| CSV extraction, transformation and validation | Working, tested with synthetic data |
-| Data quality report | Working, tested with synthetic data |
-| DuckDB warehouse and star schema | Working, tested with synthetic data |
+| CSV extraction, validation, transformation | Working, tested with synthetic data |
+| Excel extraction | Working only where `openpyxl` is installed; tested by the GitHub workflow |
+| Data quality report and score | Working, tested with synthetic data |
+| DuckDB warehouse, full and incremental loads | Working, tested with synthetic data |
 | BigQuery SQL | Logic tested locally, not run in BigQuery; no cloud connection exists |
 | GitHub Codespaces configuration | Prepared, not yet tested in Codespaces |
 | Analytics, forecasting, API, dashboards, scheduling | Not started |
@@ -34,16 +35,21 @@ Add the dataset as described in [data/README.md](data/README.md), then run this 
 project folder:
 
 ```powershell
-python -m ingestion.pipeline data/raw/online_retail.csv
+python -m ingestion.pipeline --input data/raw/online_retail.xlsx
 ```
 
 | Option | Use |
 |---|---|
-| `--csv-only` | Skip the DuckDB warehouse |
-| `--date-format "%d-%m-%Y %H:%M"` | Set the date format, for example for day-first dates |
+| `--input` | Required; a `.csv` or `.xlsx` file |
+| `--mode full` | Default. **Replaces** all stored transactions with this file |
+| `--mode incremental` | Adds only transactions that are not stored yet; skips a known file |
+| `--database` | DuckDB file; default `data/retailpulse.duckdb` |
+| `--report-dir` | Report folder; default `data/processed` |
+| `--export-csv` | Also writes accepted and rejected records as CSV |
+| `--date-format "%d-%m-%Y %H:%M"` | Sets the date format, for example for day-first dates |
 
-Each run creates `data/processed/<run id>/` with `sales_clean.csv`, `sales_rejected.csv`
-and `quality_report.md` and `.json`. The warehouse is `data/processed/retailpulse.duckdb`.
+Each run writes `quality_report.md` and `quality_report.json` to its own folder. The exit
+code is 0 for success or a skipped file, 1 for a failed run and 2 for wrong options.
 
 ## Checks
 
@@ -71,6 +77,7 @@ $env:RETAILPULSE_LOG_LEVEL = "DEBUG"
 - `tests/`: automated tests
 - `data/`: local data and its [documentation](data/README.md)
 - `.devcontainer/`: GitHub Codespaces configuration
+- `.github/workflows/`: runs the checks on GitHub after each push
 - `docs/`: [architecture](docs/architecture.md),
   [data dictionary](docs/data_dictionary.md),
   [cloud development](docs/cloud_development.md),

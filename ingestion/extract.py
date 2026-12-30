@@ -1,11 +1,11 @@
-"""Read source CSV files without interpreting their values."""
+"""Read source CSV and Excel files without interpreting their values."""
 
 import hashlib
 import logging
-import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from zipfile import BadZipFile
 
 import pandas as pd
 
@@ -23,11 +23,10 @@ ENCODINGS = ("utf-8-sig", "cp1252")
 class IngestionMetadata:
     """Facts about one extraction, used for lineage and reconciliation."""
 
-    run_id: str
     source_name: str
     source_bytes: int
     source_sha256: str
-    encoding: str
+    encoding: str | None  # None for Excel files
     row_count: int
     extracted_at: datetime
 
@@ -61,25 +60,46 @@ def _read_csv(path: Path) -> tuple[pd.DataFrame, str]:
     raise ExtractionError(f"{path.name} is not encoded as {' or '.join(ENCODINGS)}")
 
 
-def extract_csv(path: Path) -> ExtractResult:
-    """Read a CSV file as text, check its columns and describe it.
+def _read_excel(path: Path) -> tuple[pd.DataFrame, None]:
+    """Read the first worksheet. Dates become ISO text, such as 2011-01-31 09:30:00."""
+    try:
+        data = pd.read_excel(
+            path, dtype=str, engine="openpyxl", keep_default_na=False, na_values=[""]
+        )
+    except ImportError as error:
+        raise ExtractionError(
+            "Reading Excel files needs the openpyxl package; "
+            "install requirements.txt or save the file as CSV"
+        ) from error
+    except (BadZipFile, KeyError, ValueError) as error:
+        raise ExtractionError(f"{path.name} is not a valid Excel file") from error
+    return data, None
+
+
+READERS = {".csv": _read_csv, ".xlsx": _read_excel}
+
+
+def extract_file(path: Path) -> ExtractResult:
+    """Read a CSV or Excel file as text, check its columns and describe it.
 
     Raises:
         ExtractionError: If the file is missing, unreadable, empty or malformed.
     """
     if not path.is_file():
         raise ExtractionError(f"Source file not found: {path}")
-    if path.suffix.lower() != ".csv":
-        raise ExtractionError(f"{path.name} is not a .csv file; export it as CSV first")
+    reader = READERS.get(path.suffix.lower())
+    if reader is None:
+        raise ExtractionError(f"{path.name} must be one of: {', '.join(READERS)}")
 
     try:
         with path.open("rb") as source:
             sha256 = hashlib.file_digest(source, "sha256").hexdigest()
-        data, encoding = _read_csv(path)
+        data, encoding = reader(path)
         source_bytes = path.stat().st_size
     except OSError as error:
         raise ExtractionError(f"Cannot read {path}: {error}") from error
 
+    data.columns = data.columns.astype(str)
     mapping = map_columns(data.columns)
     if data.empty:
         raise ExtractionError(f"{path.name} has no data rows")
@@ -91,18 +111,13 @@ def extract_csv(path: Path) -> ExtractResult:
     if ignored:
         logger.warning("Ignoring unexpected columns", extra={"ignored": ignored})
 
-    extracted_at = datetime.now(UTC)
     metadata = IngestionMetadata(
-        run_id=f"{extracted_at:%Y%m%dT%H%M%SZ}-{uuid.uuid4().hex[:8]}",
         source_name=path.name,
         source_bytes=source_bytes,
         source_sha256=sha256,
         encoding=encoding,
         row_count=len(data),
-        extracted_at=extracted_at,
+        extracted_at=datetime.now(UTC),
     )
-    logger.info(
-        "Extracted source file",
-        extra={"run_id": metadata.run_id, "rows": len(data), "encoding": encoding},
-    )
+    logger.info("Extracted source file", extra={"rows": len(data)})
     return ExtractResult(data=data, metadata=metadata)

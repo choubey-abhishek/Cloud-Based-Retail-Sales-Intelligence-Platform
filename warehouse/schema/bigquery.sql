@@ -7,7 +7,7 @@
 -- The star schema tables are created by transformations/bigquery_star_schema.sql.
 
 CREATE TABLE IF NOT EXISTS retailpulse.stg_sales (
-    source_record_number  INT64 NOT NULL,
+    transaction_key       STRING NOT NULL,  -- from accepted_transactions in DuckDB
     invoice_no            STRING NOT NULL,
     stock_code            STRING NOT NULL,
     description           STRING,
