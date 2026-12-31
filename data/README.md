@@ -4,6 +4,7 @@
 |---|---|---|
 | `raw/` | Source files, never edited | No |
 | `processed/` | One report folder per pipeline run | No |
+| `exports/` | KPI totals as CSV | No |
 | `retailpulse.duckdb` | The local warehouse | No |
 | `sample/` | Small synthetic files only | Yes |
 

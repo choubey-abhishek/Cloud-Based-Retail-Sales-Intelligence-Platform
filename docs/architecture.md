@@ -17,6 +17,7 @@ flowchart LR
 | `ingestion/load.py` | DuckDB storage behind the `SalesWarehouse` interface |
 | `ingestion/pipeline.py` | Order of stages, run history and the command line |
 | `warehouse/` | Table definitions and star schema SQL |
+| `analytics/` | KPI queries in SQL, read-only access to them, CSV export |
 | `src/retailpulse/` | Shared settings and logging |
 
 ## Decisions
@@ -62,8 +63,8 @@ Connecting needs a class with the `SalesWarehouse` methods that replaces staging
 
 ## Later phases
 
-`analytics/`, `ml/`, `api/`, `dashboards/` and `orchestration/` will be created with
-their first working code.
+`ml/`, `api/`, `dashboards/` and `orchestration/` will be created with their first working
+code.
 
 - **API:** FastAPI routes call query functions in `analytics/`, so business logic is not
   repeated in the API. Swagger documentation comes with FastAPI.

@@ -107,6 +107,19 @@ Defined once, in the view `sales_metrics`, for all stored data.
 A cancellation is not linked to its original sale, which may be outside the data. Net sales
 can therefore subtract a cancellation without containing the matching sale.
 
+## KPI exports
+
+`gross_sales` counts sales only; `net_sales` also subtracts returns and cancellations.
+
+| File | One row per | Notes |
+|---|---|---|
+| `sales_summary` | All data | The metrics above, plus `average_order_value`: gross sales per sales invoice |
+| `sales_daily` | Calendar day | Days without transactions are included with zeros |
+| `sales_monthly` | Month | `is_complete` is false if the data covers only part of the month |
+| `top_products` | Product | Ranked by net sales; codes that are not products are left out |
+| `customer_insights` | All data | A repeat customer has more than one sales invoice |
+| `country_performance` | Customer country | Not a store location |
+
 ## Data quality rules
 
 **CRITICAL** rejects the record. **WARNING** keeps it but lowers the score. **INFO** only

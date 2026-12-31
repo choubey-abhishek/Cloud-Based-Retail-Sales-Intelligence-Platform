@@ -11,9 +11,10 @@ forecasts and dashboards. Developed locally first.
 | Excel extraction | Working only where `openpyxl` is installed; tested by the GitHub workflow |
 | Data quality report and score | Working, tested with synthetic data |
 | DuckDB warehouse, full and incremental loads | Working, tested with synthetic data |
+| KPI queries and CSV export | Working, tested with synthetic data |
 | BigQuery SQL | Logic tested locally, not run in BigQuery; no cloud connection exists |
 | GitHub Codespaces configuration | Prepared, not yet tested in Codespaces |
-| Analytics, forecasting, API, dashboards, scheduling | Not started |
+| Forecasting, API, dashboards, scheduling | Not started |
 
 No real sales data has been processed yet.
 
@@ -51,6 +52,15 @@ python -m ingestion.pipeline --input data/raw/online_retail.xlsx
 Each run writes `quality_report.md` and `quality_report.json` to its own folder. The exit
 code is 0 for success or a skipped file, 1 for a failed run and 2 for wrong options.
 
+## Export KPIs
+
+After a pipeline run, this writes six small CSV files to `data/exports/`, ready for a
+dashboard. They hold totals only, without customer or invoice numbers.
+
+```powershell
+python -m analytics.export
+```
+
 ## Checks
 
 ```powershell
@@ -73,6 +83,7 @@ $env:RETAILPULSE_LOG_LEVEL = "DEBUG"
 - `ingestion/`: extract, transform, load and the pipeline command
 - `data_quality/`: validation rules and reports
 - `warehouse/`: table definitions and star schema SQL
+- `analytics/`: KPI queries and their CSV export
 - `src/retailpulse/`: shared settings and logging
 - `tests/`: automated tests
 - `data/`: local data and its [documentation](data/README.md)

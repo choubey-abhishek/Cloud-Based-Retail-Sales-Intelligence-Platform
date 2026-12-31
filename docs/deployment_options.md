@@ -45,7 +45,7 @@ Keep it as Markdown in the repository. GitHub Pages on the free plan is only lis
 ## Order of work
 
 1. Process the real dataset and settle the business rules.
-2. Build KPI queries in `analytics/`, with CSV exports for the dashboard.
+2. Export the KPIs with `python -m analytics.export` and check them against the report.
 3. Build the FastAPI service in `api/`, including its Swagger page, and test it in a
    codespace on a private port.
 4. Create the dashboard from aggregated CSV files, after approval to upload them.
