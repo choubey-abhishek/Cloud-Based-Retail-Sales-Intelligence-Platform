@@ -7,6 +7,9 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from ingestion.load import DuckDbWarehouse
+from ingestion.pipeline import run_pipeline
+
 HEADERS = [
     "InvoiceNo",
     "StockCode",
@@ -72,3 +75,22 @@ def write_csv(tmp_path: Path) -> Callable[..., Path]:
         return path
 
     return write
+
+
+# With MIXED_ROWS this covers 31 January to 1 March 2011: gross 116.00, net 108.50.
+KPI_ROWS = [
+    *MIXED_ROWS,
+    make_row(InvoiceNo="900011", StockCode="POST", UnitPrice="50", Country="Otherland"),
+    make_row(InvoiceNo="900012", CustomerID="54321", InvoiceDate="3/1/2011 8:00"),
+]
+
+
+@pytest.fixture(scope="session")
+def kpi_database(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Return a warehouse loaded with KPI_ROWS. Tests must only read it."""
+    directory = tmp_path_factory.mktemp("kpi")
+    source = directory / "source.csv"
+    make_raw(*KPI_ROWS).to_csv(source, index=False)
+    database = directory / "test.duckdb"
+    run_pipeline(source, DuckDbWarehouse(database), directory / "reports")
+    return database

@@ -51,7 +51,7 @@ Forwarded ports are private by default. Keep them private.
 ## Automatic checks
 
 `.github/workflows/tests.yml` installs `requirements.txt` on a GitHub machine after each
-push to `main` and runs the linter and all tests. It has read-only access to the code, uses
+push to any branch and runs the linter and all tests. It has read-only access to the code, uses
 no secrets and handles only synthetic data. Nothing is stored on the laptop.
 
 ## Google Colab

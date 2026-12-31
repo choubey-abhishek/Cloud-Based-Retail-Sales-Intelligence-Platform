@@ -6,34 +6,14 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from conftest import MIXED_ROWS, make_raw, make_row
 
 from analytics.export import main
 from analytics.kpi_calculations import AnalyticsError, SalesAnalytics
-from ingestion.load import DuckDbWarehouse
-from ingestion.pipeline import run_pipeline
-
-# MIXED_ROWS covers 31 January to 2 February 2011: gross 13.00, net 5.50.
-ROWS = [
-    *MIXED_ROWS,
-    make_row(InvoiceNo="900011", StockCode="POST", UnitPrice="50", Country="Otherland"),
-    make_row(InvoiceNo="900012", CustomerID="54321", InvoiceDate="3/1/2011 8:00"),
-]
-
-
-@pytest.fixture(scope="module")
-def database(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    directory = tmp_path_factory.mktemp("analytics")
-    source = directory / "source.csv"
-    make_raw(*ROWS).to_csv(source, index=False)
-    path = directory / "test.duckdb"
-    run_pipeline(source, DuckDbWarehouse(path), directory / "reports")
-    return path
 
 
 @pytest.fixture
-def analytics(database: Path) -> Iterator[SalesAnalytics]:
-    with SalesAnalytics(database) as opened:
+def analytics(kpi_database: Path) -> Iterator[SalesAnalytics]:
+    with SalesAnalytics(kpi_database) as opened:
         yield opened
 
 
@@ -98,9 +78,9 @@ def test_customer_insights(analytics: SalesAnalytics) -> None:
 
 
 def test_export_contains_no_customer_or_invoice_numbers(
-    database: Path, tmp_path: Path
+    kpi_database: Path, tmp_path: Path
 ) -> None:
-    assert main(["--database", str(database), "--output", str(tmp_path)]) == 0
+    assert main(["--database", str(kpi_database), "--output", str(tmp_path)]) == 0
 
     files = sorted(tmp_path.glob("*.csv"))
     assert len(files) == 6

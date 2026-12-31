@@ -8,13 +8,17 @@ pandas==3.1.2
 duckdb==2.0.1
 openpyxl==3.1.5      # reads .xlsx source files
 
+# API
+fastapi==0.170.8
+uvicorn==0.58.0
+
 # Development
 pytest==9.2.0
+httpx==0.28.1         # API tests; 0.29 is not supported by Starlette 1.11
 ruff==0.17.8
 
 # Not needed yet; add each one with the phase that uses it:
 #   scikit-learn                      forecasting baselines (ml/)
-#   fastapi, uvicorn, pydantic, httpx REST API and its tests (api/)
 #   python-dotenv                     only if .env files should load automatically
 
 # This project (makes src/retailpulse importable)

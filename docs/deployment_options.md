@@ -46,8 +46,7 @@ Keep it as Markdown in the repository. GitHub Pages on the free plan is only lis
 
 1. Process the real dataset and settle the business rules.
 2. Export the KPIs with `python -m analytics.export` and check them against the report.
-3. Build the FastAPI service in `api/`, including its Swagger page, and test it in a
-   codespace on a private port.
+3. Try the API with real data in a codespace on a private port.
 4. Create the dashboard from aggregated CSV files, after approval to upload them.
 5. Measure the API's memory use, then deploy after approval. A deployed API is public
    unless access control is added.

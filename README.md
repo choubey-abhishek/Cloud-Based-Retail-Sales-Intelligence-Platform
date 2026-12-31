@@ -14,7 +14,8 @@ forecasts and dashboards. Developed locally first.
 | KPI queries and CSV export | Working, tested with synthetic data |
 | BigQuery SQL | Logic tested locally, not run in BigQuery; no cloud connection exists |
 | GitHub Codespaces configuration | Prepared, not yet tested in Codespaces |
-| Forecasting, API, dashboards, scheduling | Not started |
+| REST API | Tested with synthetic data by the GitHub workflow; not deployed |
+| Forecasting, dashboards, scheduling | Not started |
 
 No real sales data has been processed yet.
 
@@ -61,6 +62,28 @@ dashboard. They hold totals only, without customer or invoice numbers.
 python -m analytics.export
 ```
 
+## Run the API
+
+```bash
+uvicorn api.main:create_app --factory
+```
+
+It listens on port 8000 of the same machine only. In a codespace, open the forwarded port
+and keep it **private**: the API has no login.
+
+| Endpoint | Returns |
+|---|---|
+| `/health` | Whether the API runs and has a warehouse |
+| `/sales/summary` | Headline metrics |
+| `/sales/daily?start=2011-01-01&end=2011-01-31` | Sales per day; both dates are optional |
+| `/sales/monthly` | Sales per month |
+| `/products/top?limit=20` | Best products by net sales, up to 1000 |
+| `/customers/insights` | Customer totals, no individual customers |
+| `/regions/performance` | Sales per customer country |
+| `/docs` | Swagger documentation; the browser loads its scripts from a public CDN |
+
+`/forecast` will be added with the first evaluated model.
+
 ## Checks
 
 ```powershell
@@ -84,6 +107,7 @@ $env:RETAILPULSE_LOG_LEVEL = "DEBUG"
 - `data_quality/`: validation rules and reports
 - `warehouse/`: table definitions and star schema SQL
 - `analytics/`: KPI queries and their CSV export
+- `api/`: REST API for the KPIs
 - `src/retailpulse/`: shared settings and logging
 - `tests/`: automated tests
 - `data/`: local data and its [documentation](data/README.md)

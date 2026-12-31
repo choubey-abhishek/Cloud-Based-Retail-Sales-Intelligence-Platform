@@ -18,6 +18,7 @@ flowchart LR
 | `ingestion/pipeline.py` | Order of stages, run history and the command line |
 | `warehouse/` | Table definitions and star schema SQL |
 | `analytics/` | KPI queries in SQL, read-only access to them, CSV export |
+| `api/` | Read-only REST endpoints, response schemas, error handling |
 | `src/retailpulse/` | Shared settings and logging |
 
 ## Decisions
@@ -61,13 +62,13 @@ warehouse. Local tests cover its logic, not its BigQuery syntax. See
 Connecting needs a class with the `SalesWarehouse` methods that replaces staging, the
 `google-cloud-bigquery` package, and credentials supplied outside the repository.
 
+**The API opens the warehouse for each request.** It then always serves the latest load and
+never keeps the file open. While the pipeline is writing, requests can get a 503 response.
+
 ## Later phases
 
-`ml/`, `api/`, `dashboards/` and `orchestration/` will be created with their first working
-code.
+`ml/`, `dashboards/` and `orchestration/` will be created with their first working code.
 
-- **API:** FastAPI routes call query functions in `analytics/`, so business logic is not
-  repeated in the API. Swagger documentation comes with FastAPI.
 - **Dashboard:** reads small aggregated exports without customer IDs.
 
 See [cloud development](cloud_development.md) and
