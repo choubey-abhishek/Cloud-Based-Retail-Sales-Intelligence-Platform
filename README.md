@@ -1,4 +1,5 @@
 # RETAILPULSE
+Build by Abhishek Choubey
 
 Retail sales intelligence platform: raw transactions to validated warehouse tables,
 forecasts and dashboards. Developed locally first.
